@@ -1,14 +1,9 @@
 /* Entrada: la marca grande y torcida, la regla, y una tarjeta con las dos formas de entrar. */
 .login { width: 100%; max-width: 440px; display: grid; gap: 26px; }
 .login-logo { text-align: center; }
-.login-logo .marca {
-  position: relative; display: inline-block; transform: rotate(-3deg);
-  font: 400 clamp(44px, 12vw, 68px)/1 var(--fuente-titulo); color: var(--acento);
-  text-shadow: 3px 0 0 #fff, -3px 0 0 #fff, 0 3px 0 #fff, 0 -3px 0 #fff, 2px 2px 0 #fff, -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff, 6px 7px 0 var(--arena-7);
-}
-.login-logo .deco { position: absolute; font-size: .42em; text-shadow: none; animation: latido 1.6s ease-in-out infinite; }
-.login-logo .deco.moneda { right: -.7em; top: -.3em; }
-.login-logo .deco.caballo { left: -.9em; bottom: 0; animation-delay: .8s; }
+/* La marca es el logo con la cobaya (public/images/logo/club-race.png). */
+.login-logo .marca { display: inline-block; margin: 0; transform: rotate(-3deg); }
+.login-logo .marca img { display: block; width: min(400px, 88vw); height: auto; }
 
 /* Antes de tener nombre: la marca cae, llueven monedas y cruzan caballos; después entran la regla y la tarjeta.
    Todo con transform y opacidad, una sola vez al llegar. */

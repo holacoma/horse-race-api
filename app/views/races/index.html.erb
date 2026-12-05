@@ -1,6 +1,6 @@
 <% content_for :title, "Club Race" %>
 <% content_for :head do %>
-  <link rel="stylesheet" href="/css/races-list.css?v=19">
+  <link rel="stylesheet" href="/css/races-list.css?v=20">
   <link rel="stylesheet" href="/css/races-new.css?v=4">
   <link rel="stylesheet" href="/css/slot-machine.css?v=3">
 <% end %>
@@ -10,7 +10,7 @@
 <%= render "shared/pradera" %>
 <section class="inicio" data-controller="cuenta">
   <div class="inicio-hero">
-    <h1 class="inicio-marca brilla-texto" data-texto="Club Race">Club Race</h1>
+    <h1 class="inicio-marca"><img src="/images/logo/club-race.png" alt="Club Race" width="691" height="329"></h1>
     <p class="inicio-regla">La primera regla del Club Race es: no se habla del Club Race.</p>
     <%= button_to "Jugar ya", jugar_path, class: "btn-jugar brilla", form_class: "inicio-jugar", data: { fx: "start" } %>
     <button type="button" class="inicio-crear" data-fx="create" onclick="document.getElementById('armar-sala').showModal()">Armar una sala para tus amigos</button>
