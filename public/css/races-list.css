@@ -3,12 +3,9 @@
 .app-top, .app-main { max-width: 1640px; }
 .inicio { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 28px 32px; align-items: start; padding-top: 24px; }
 .inicio-hero { display: grid; gap: 14px; justify-items: start; }
-.inicio-marca {
-  position: relative; font: 400 clamp(52px, 8vw, 92px)/.95 var(--fuente-titulo); color: var(--acento);
-  transform: rotate(-4deg); transform-origin: left bottom; margin: 0 0 6px; width: min-content;
-  text-shadow: 3px 0 0 #fff, -3px 0 0 #fff, 0 3px 0 #fff, 0 -3px 0 #fff, 2px 2px 0 #fff, -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff, 7px 8px 0 var(--arena-7);
-}
-.inicio-marca::after { content: "🪙"; text-shadow: none; position: absolute; right: -.45em; top: -.2em; font-size: .4em; animation: latido 1.6s ease-in-out infinite; }
+/* La marca es el logo con la cobaya (public/images/logo/club-race.png). */
+.inicio-marca { margin: 0 0 6px; transform: rotate(-3deg); transform-origin: left bottom; }
+.inicio-marca img { display: block; width: clamp(280px, 26vw, 480px); height: auto; }
 /* La regla: una nota de papel, en tinta sobre crema. */
 .inicio-regla {
   max-width: 30ch; text-wrap: balance; padding: 8px 14px; margin: 0; background: var(--fondo); color: var(--texto);
@@ -112,7 +109,7 @@
 /* 800 × 800: dos columnas compactas. */
 @media (min-width: 620px) and (max-width: 860px) {
   .inicio { gap: 24px 28px; padding-top: 8px; }
-  .inicio-marca { font-size: 62px; }
+  .inicio-marca img { width: 320px; }
   .tu-favorito-link { grid-template-columns: 84px 1fr; }
   .fav-chibi { width: 84px; height: 84px; }
   .tu-favorito b { font-size: 20px; }
