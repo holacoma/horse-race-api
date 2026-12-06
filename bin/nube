@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# Prepara esta copia del proyecto en la nube de Claude Code (Ubuntu, claude.ai/code).
+# Plantilla común de los proyectos Rails: vive en polaris/scripts/nube-rails.sh y se copia como bin/nube.
+# La llama el hook SessionStart de .claude/settings.json solo cuando CLAUDE_CODE_REMOTE=true; también se puede
+# correr a mano. Es idempotente: si nada cambió desde la última vez, termina en segundos.
+#
+#   1. Ruby de .ruby-version (si rbenv no tiene esa exacta, usa la más nueva de la misma serie)
+#   2. Gemas (bundle install)
+#   3. Postgres, si config/database.yml lo usa: lo enciende y deja la clave de POSTGRES_PASSWORD (o 1234)
+#   4. Bases de desarrollo y de pruebas (db:prepare y db:test:prepare), si hay config/database.yml
+#   5. Paquetes de Node de cada package.json (raíz y web/)
+#   6. chromedriver de la misma versión que Chrome, en tmp/nube/, si hay test/system
+#      (para usarlo: ENV["SE_CHROMEDRIVER"] apuntando a tmp/nube/chromedriver-linux64/chromedriver)
+#
+# Lo que imprime entra al contexto de Claude: una línea si salió bien, los problemas si no. Detalle en tmp/nube.log.
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 0
+mkdir -p tmp/nube
+LOG=tmp/nube.log
+: > "$LOG"
+problemas=()
+hecho=()
+paso() { echo "== $*" >> "$LOG"; }
+version_de() { "$1" --version 2> /dev/null | grep -oE '[0-9]+(\.[0-9]+){3}' | head -1; }
+
+# 1. Ruby
+if [ -f .ruby-version ] && command -v rbenv > /dev/null 2>&1 && ! rbenv version-name > /dev/null 2>&1; then
+  quiere=$(tr -d '[:space:]' < .ruby-version)
+  raiz=$(rbenv root)
+  base=${quiere#ruby-}
+  serie=$(echo "$base" | cut -d. -f1,2)
+  alterna=$(ls "$raiz/versions" 2> /dev/null | grep -E "^${serie//./\\.}(\.[0-9]+)?$" | sort -V | tail -1)
+  if [ -n "$alterna" ]; then
+    paso "rbenv no tiene $quiere: se usa $alterna"
+    ln -sfn "$raiz/versions/$alterna" "$raiz/versions/$quiere" >> "$LOG" 2>&1
+  else
+    problemas+=("no hay Ruby $serie en rbenv (hay: $(ls "$raiz/versions" 2> /dev/null | tr '\n' ' '))")
+  fi
+fi
+ruby_v=$(ruby -e 'print RUBY_VERSION' 2>> "$LOG") && hecho+=("Ruby $ruby_v") || problemas+=("ruby no arranca")
+
+# 3. Postgres (siempre: el servidor no sobrevive a la restauración de la máquina)
+if [ -f config/database.yml ] && grep -q "adapter: postgresql" config/database.yml; then
+  paso "postgres"
+  if command -v pg_isready > /dev/null 2>&1 && pg_isready -q -h 127.0.0.1 2> /dev/null; then
+    hecho+=("Postgres")
+  elif (service postgresql start || sudo service postgresql start) >> "$LOG" 2>&1; then
+    for _ in 1 2 3 4 5 6 7 8 9 10; do pg_isready -q -h 127.0.0.1 2> /dev/null && break; sleep 1; done
+    clave=${POSTGRES_PASSWORD:-1234}
+    (cd /tmp && su postgres -c "psql -qc \"ALTER USER postgres PASSWORD '$clave'\"") >> "$LOG" 2>&1 ||
+      (cd /tmp && sudo -u postgres psql -qc "ALTER USER postgres PASSWORD '$clave'") >> "$LOG" 2>&1
+    hecho+=("Postgres")
+  else
+    problemas+=("no se pudo encender Postgres")
+  fi
+fi
+
+# 2, 4 y 5. Gemas, bases y Node: solo si cambió algo desde la última vez
+huella=$(cat Gemfile.lock db/schema.rb db/structure.sql .ruby-version package-lock.json web/package-lock.json 2> /dev/null | sha1sum | cut -d' ' -f1)
+if [ "$(cat tmp/nube/listo 2> /dev/null)" != "$huella" ]; then
+  bien=1
+  paso "gemas"
+  if ! (bundle check || bundle install --jobs 4) >> "$LOG" 2>&1; then
+    problemas+=("falló bundle install"); bien=0
+  elif [ -f config/database.yml ]; then
+    paso "bases"
+    bin/rails db:prepare >> "$LOG" 2>&1 || { problemas+=("falló db:prepare"); bien=0; }
+    if [ -d test ]; then
+      bin/rails db:test:prepare >> "$LOG" 2>&1 || { problemas+=("falló db:test:prepare"); bien=0; }
+    fi
+  fi
+  for carpeta in . web; do
+    [ -f "$carpeta/package.json" ] || continue
+    paso "npm en $carpeta"
+    if [ -f "$carpeta/package-lock.json" ]; then orden="ci"; else orden="install"; fi
+    (cd "$carpeta" && npm "$orden" --no-audit --no-fund) >> "$LOG" 2>&1 || { problemas+=("falló npm $orden en $carpeta"); bien=0; }
+  done
+  [ $bien -eq 1 ] && echo "$huella" > tmp/nube/listo
+fi
+[ -f tmp/nube/listo ] && hecho+=("dependencias al día")
+
+# 6. chromedriver de la versión de Chrome (el que trae la imagen suele ser de otra)
+if [ -d test/system ]; then
+  chrome=${CHROME_PATH:-$(command -v google-chrome || command -v chromium || true)}
+  if [ -z "$chrome" ]; then
+    problemas+=("no hay Chrome: test:system no va a correr")
+  else
+    version=$(version_de "$chrome")
+    propio=tmp/nube/chromedriver-linux64/chromedriver
+    sistema=$(command -v chromedriver || true)
+    if [ -n "$sistema" ] && [ "$(version_de "$sistema")" = "$version" ]; then
+      hecho+=("chromedriver $version del sistema")
+    elif [ -x "$propio" ] && [ "$(version_de "$propio")" = "$version" ]; then
+      hecho+=("chromedriver $version en tmp/nube")
+    elif [ -n "$version" ]; then
+      paso "chromedriver $version"
+      rm -rf tmp/nube/chromedriver-linux64 tmp/nube/chromedriver.zip
+      url="https://storage.googleapis.com/chrome-for-testing-public/$version/linux64/chromedriver-linux64.zip"
+      if curl -fsSL --max-time 120 -o tmp/nube/chromedriver.zip "$url" >> "$LOG" 2>&1 &&
+         { unzip -oq tmp/nube/chromedriver.zip -d tmp/nube || python3 -m zipfile -e tmp/nube/chromedriver.zip tmp/nube; } >> "$LOG" 2>&1 &&
+         chmod +x "$propio"; then
+        hecho+=("chromedriver $version bajado a tmp/nube")
+      else
+        problemas+=("no se pudo bajar chromedriver $version ($url): test:system no va a correr")
+      fi
+    fi
+  fi
+fi
+
+if [ ${#problemas[@]} -eq 0 ]; then
+  echo "Nube lista: $(IFS=,; echo "${hecho[*]}" | sed 's/,/, /g')."
+else
+  echo "Preparación de la nube con problemas (detalle en tmp/nube.log):"
+  printf -- '- %s\n' "${problemas[@]}"
+  [ ${#hecho[@]} -gt 0 ] && echo "Listo: $(IFS=,; echo "${hecho[*]}" | sed 's/,/, /g')."
+fi
+exit 0
