@@ -10,8 +10,9 @@
 # Ignore vendored gems (installed locally via bundle install --path vendor/bundle).
 /vendor/bundle/
 
-# Ignore Claude Code local session files.
-/.claude/
+# Ignore Claude Code local session files (settings.json, shared hooks, does go to the repo).
+/.claude/*
+!/.claude/settings.json
 
 # Ignore all environment files.
 /.env*
