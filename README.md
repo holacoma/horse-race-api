@@ -55,7 +55,7 @@ GOOGLE_CLIENT_SECRET=...
 3. **Compartir el link** de la sala con otros jugadores
 4. Cada jugador **elige su caballo** de la lista disponible
 5. El creador **inicia la carrera** (o arranca automáticamente al llenarse la sala)
-6. Se abre la vista `/races/:slug/live` con la **animación en tiempo real**
+6. La carrera se corre **en 3D y en tiempo real** en la misma sala
 
 ## Arquitectura
 
@@ -75,7 +75,7 @@ GOOGLE_CLIENT_SECRET=...
 RaceSimulationJob (SolidQueue)
   └─ cada 0.3s actualiza posiciones → ActionCable broadcast
        └─ RaceChannel → clientes suscritos
-            └─ race_live_controller.js → anima sprites en pantalla
+            └─ race_lobby_controller.js → mueve los caballos en la escena 3D
 ```
 
 ## Estructura del proyecto
@@ -84,7 +84,7 @@ RaceSimulationJob (SolidQueue)
 app/
 ├── channels/        # RaceChannel (WebSocket)
 ├── controllers/     # Races, Participants, Sessions, Profiles, HorseFavorites
-├── javascript/      # Stimulus controllers (race_lobby, race_live)
+├── javascript/      # Stimulus controllers (race_lobby, lobby…)
 ├── jobs/            # RaceSimulationJob
 ├── models/          # User, Race, Participant, HorseFavorite, Horse (PORO)
 └── views/           # ERB + pixel-art CSS

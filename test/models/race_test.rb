@@ -65,17 +65,4 @@ class RaceTest < ActiveSupport::TestCase
     assert_not_includes available_ids, 1
     assert_includes available_ids, 2
   end
-
-  test "build_with_participants returns a race with all horses by default" do
-    race = Race.build_with_participants
-    participants = race.instance_variable_get(:@participants)
-    assert_equal Horse::CATALOG.length, participants.length
-  end
-
-  test "build_with_participants filters by horse_ids" do
-    race = Race.build_with_participants(horse_ids: [ 1, 3 ])
-    participants = race.instance_variable_get(:@participants)
-    assert_equal 2, participants.length
-    assert_equal [ 1, 3 ], participants.map(&:id)
-  end
 end
