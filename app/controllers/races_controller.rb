@@ -1,6 +1,6 @@
 class RacesController < WebController
   before_action :require_login
-  before_action :set_race, only: [ :show, :start, :live, :live3d, :results, :estado, :adelantar ]
+  before_action :set_race, only: [ :show, :start, :live3d, :results, :estado, :adelantar ]
 
   def index
     @races = Race.abiertas.includes(:participants, :creator).order(created_at: :desc).limit(8)
@@ -8,7 +8,7 @@ class RacesController < WebController
     @saldo     = current_user.reload.balance
     @temporada = Temporada.actual
     @favorito  = current_user.favorite_horse && Caballo.new(current_user.favorite_horse)
-    @recientes = Race.finished.where(is_public: true).order(finished_at: :desc).limit(3).includes(:participants)
+    @recientes = Race.finished.where(is_public: true).order(finished_at: :desc).limit(3).includes(participants: :user)
     @nueva     = Race.new(pista: "pradera")
     @room_name = Race.pick_room_name
   end
@@ -68,7 +68,7 @@ class RacesController < WebController
   def show
     redirect_to results_race_path(@race) and return if @race.finished?
     @participants         = @race.participants.includes(:user).order(:created_at)
-    @my_participant       = @race.participants.find_by(user: current_user)
+    @my_participant       = @participants.find { |participant| participant.user_id == current_user.id }
     @is_creator           = @race.creator_id == current_user.id
     # Para elegir y para sumar, un caballo por elemento: así cada opción se ve distinta.
     @all_available_horses = @race.available_horses.shuffle.uniq(&:elemento).first(@race.capacity) if @is_creator
@@ -82,13 +82,7 @@ class RacesController < WebController
     @seconds_to_start    = @race.running? ? [ @race.started_at + RaceSimulationJob::PRELUDE_SEC - Time.current, 0 ].max : nil
   end
 
-  # La carrera 2D quedó reemplazada por la 3D de la sala.
-  def live
-    redirect_to results_race_path(@race) and return if @race.finished?
-    redirect_to race_path(@race)
-  end
-
-  # Prototipo: la misma carrera real que `live`, dibujada en 3D.
+  # Prototipo: la carrera en 3D sola, sin la sala.
   def live3d
     redirect_to results_race_path(@race) and return if @race.finished?
     redirect_to race_path(@race) and return unless @race.running?

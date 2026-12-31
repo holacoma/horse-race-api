@@ -10,10 +10,10 @@ Rails.application.routes.draw do
   post   "/sessions/guest",          to: "sessions#create_guest",  as: :guest_session
   delete "/logout",                  to: "sessions#destroy",       as: :logout
 
+  get "/races/:slug/live", to: redirect("/races/%{slug}") # los links de cuando la carrera se veía aparte
   resources :races, param: :slug, only: [ :index, :new, :create, :show ] do
     member do
       post :start
-      get  :live
       get  :results
       get  :live3d unless Rails.env.production?
       get  :estado

@@ -197,7 +197,7 @@ class Race < ApplicationRecord
 
   # Las carreras terminadas antes de guardar final_rank solo conocen al ganador.
   def results
-    participants.includes(:user).sort_by do |participant|
+    (participants.loaded? ? participants : participants.includes(:user)).sort_by do |participant|
       [ participant.final_rank || capacity + 1, participant.horse_name == winner_name ? 0 : 1 ]
     end
   end
@@ -244,12 +244,5 @@ class Race < ApplicationRecord
     slug  = "#{slug}-#{SecureRandom.hex(2)}" if free.empty?
 
     { words: words, slug: slug }
-  end
-
-  def self.build_with_participants(horse_ids: nil)
-    horses = horse_ids ? Horse.all.select { |h| horse_ids.include?(h.id) } : Horse.all
-    race = new
-    race.instance_variable_set(:@participants, horses)
-    race
   end
 end

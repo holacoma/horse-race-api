@@ -194,8 +194,28 @@ class RacesControllerTest < ActionDispatch::IntegrationTest
     get race_path(race)
     assert_redirected_to results_race_path(race)
 
-    get live_race_path(race)
-    assert_redirected_to results_race_path(race)
+    get "/races/#{race.slug}/live"
+    assert_redirected_to race_path(race)
+  end
+
+  test "el inicio no hace más consultas con más carreras recién corridas" do
+    consultas = lambda do
+      cuantas = 0
+      suma = ->(*, datos) { cuantas += 1 unless datos[:cached] || %w[SCHEMA TRANSACTION].include?(datos[:name]) }
+      ActiveSupport::Notifications.subscribed(suma, "sql.active_record") { get root_path }
+      assert_response :ok
+      cuantas
+    end
+    corrida = lambda do |n|
+      race = Race.create!(is_public: true)
+      race.participants.create!(user: User.create_guest!("corredor #{n}"), horse_id: 1, horse_name: "Rayo")
+      race.update_columns(status: Race.statuses[:finished], finished_at: Time.current, winner_name: "Rayo")
+    end
+
+    corrida.(1)
+    una = consultas.call
+    2.times { |n| corrida.(n + 2) }
+    assert_equal una, consultas.call
   end
 
   test "results of an unfinished race go back to the lobby" do
